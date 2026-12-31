@@ -1,51 +1,28 @@
 import { NextResponse } from "next/server";
 import { getTemplate } from "@/lib/templates";
+import { createDownloadRateLimiter, downloadClientKey } from "@/lib/download-rate-limit";
 import { buildTemplateWorkbook, type TemplateBuildOptions } from "@/lib/xlsx/templates";
 
 export const runtime = "nodejs";
 export const maxDuration = 20;
 
-const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQUESTS = 20;
-const RATE_LIMIT_STORE = new Map<string, { count: number; windowStart: number }>();
+const downloadRateLimiter = createDownloadRateLimiter();
 const BUILD_TIMEOUT_MS = 15_000;
+const MAX_ACTIVE_BUILDS = 4;
+let activeBuilds = 0;
 
-function getClientIdentifier(request: Request): string {
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    return forwardedFor.split(",")[0]?.trim() || "unknown";
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Workbook generation timed out")), timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
-
-  const realIp = request.headers.get("x-real-ip");
-  if (realIp) {
-    return realIp;
-  }
-
-  return "unknown";
-}
-
-function isRateLimited(request: Request): boolean {
-  const now = Date.now();
-  const key = getClientIdentifier(request);
-  const entry = RATE_LIMIT_STORE.get(key);
-
-  if (!entry || now - entry.windowStart >= RATE_LIMIT_WINDOW_MS) {
-    RATE_LIMIT_STORE.set(key, { count: 1, windowStart: now });
-    return false;
-  }
-
-  entry.count += 1;
-  RATE_LIMIT_STORE.set(key, entry);
-  return entry.count > RATE_LIMIT_MAX_REQUESTS;
-}
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) => {
-      setTimeout(() => reject(new Error("Workbook generation timed out")), timeoutMs);
-    }),
-  ]);
 }
 
 /** Neutralize spreadsheet formula injection prefixes */
@@ -61,13 +38,14 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
-  if (isRateLimited(request)) {
+  const rateLimit = downloadRateLimiter.check(downloadClientKey(request.headers, process.env.VERCEL === "1"));
+  if (!rateLimit.allowed) {
     return NextResponse.json(
       { error: "Too many requests. Please retry shortly." },
       {
         status: 429,
         headers: {
-          "Retry-After": "60",
+          "Retry-After": String(rateLimit.retryAfter),
           "Cache-Control": "private, no-store",
         },
       },
@@ -78,7 +56,7 @@ export async function GET(
   const template = getTemplate(slug);
 
   if (!template) {
-    return NextResponse.json({ error: "Template not found" }, { status: 404 });
+    return NextResponse.json({ error: "Template not found" }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   }
 
   const searchParams = new URL(request.url).searchParams;
@@ -109,11 +87,22 @@ export async function GET(
     holidayDate: sanitize(searchParams.get("holidayDate"), 20),
   };
 
-  try {
-    const { buffer, fileName } = await withTimeout(
-      buildTemplateWorkbook(template.slug, options),
-      BUILD_TIMEOUT_MS,
+  if (activeBuilds >= MAX_ACTIVE_BUILDS) {
+    return NextResponse.json(
+      { error: "Template generation is busy. Please try again." },
+      { status: 503, headers: { "Retry-After": "1", "Cache-Control": "private, no-store" } },
     );
+  }
+
+  activeBuilds++;
+  // A timed-out generation may still be running. Retain its slot until the
+  // actual build settles rather than allowing more expensive work to pile up.
+  const build = Promise.resolve()
+    .then(() => buildTemplateWorkbook(template.slug, options))
+    .finally(() => { activeBuilds--; });
+
+  try {
+    const { buffer, fileName } = await withTimeout(build, BUILD_TIMEOUT_MS);
 
     // Sanitize filename for Content-Disposition
     const safeFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
