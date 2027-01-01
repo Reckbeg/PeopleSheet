@@ -25,7 +25,7 @@ PeopleSheet adalah perpustakaan template HR yang ringan dan mengutamakan privasi
 - 🎨 **Semi-Customization** — Sesuaikan template sebelum download (tahun, hak cuti, periode THR, dll)
 - 🇮🇩 **Bahasa Indonesia** — Semua UI dan konten dalam bahasa Indonesia untuk UMKM
 - 🔒 **Privacy-first** — Template dibuat di memori server. Tidak ada data yang disimpan atau dikirim.
-- 🛡️ **Security hardening** — Sanitasi formula injection, rate limiting sederhana, dan header keamanan
+- 🛡️ **Security hardening** — Sanitasi formula injection, rate limiting per instance, dan header keamanan
 - 📊 **Spreadsheet-native** — Setiap template dirancang untuk Excel dan Google Sheets.
 - 💼 **Konteks Indonesia** — Format Rupiah, PPh21 TER, iuran BPJS, cuti tahunan.
 - ♿ **Aksesibel** — Focus trap modal, aria labels, navigasi keyboard
@@ -52,6 +52,7 @@ Cukup klik "Sesuaikan" pada template, atur parameter, lalu klik "Buat & Unduh".
 - Health check endpoint: `GET /api/health`
 - Sitemap: `https://peoplesheet.biz.id/sitemap.xml`
 - CI: lint + test + build via GitHub Actions
+- Download dibatasi 20 permintaan per menit per klien dan 240 per menit per instance, dengan maksimum 512 entri klien yang kedaluwarsa setelah satu menit dan empat pembuatan workbook bersamaan. Identitas IP diambil dari header Vercel hanya ketika runtime Vercel terdeteksi; host lain memakai satu kuota bersama untuk permintaan anonim. Pembatas ini tidak menyimpan data ke disk, tetapi bukan rate limit bersama lintas instance atau wilayah. Untuk perlindungan lintas instance, konfigurasikan rate limiting pada platform hosting (tanpa membuka akses langsung yang melewati pembatas tersebut).
 
 ## Tech Stack
 
