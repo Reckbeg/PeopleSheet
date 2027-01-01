@@ -46,18 +46,12 @@ export function DownloadButton({
     setState("loading");
 
     try {
-      let url = href;
-      if (customValues && Object.keys(customValues).length > 0) {
-        const params = new URLSearchParams();
-        for (const [key, value] of Object.entries(customValues)) {
-          if (value !== "" && value !== undefined) {
-            params.set(key, String(value));
-          }
-        }
-        url = `${href}?${params.toString()}`;
-      }
-
-      const response = await fetch(url);
+      const values = Object.fromEntries(
+        Object.entries(customValues ?? {}).filter(([, value]) => value !== "" && value !== undefined),
+      );
+      const response = await fetch(href, Object.keys(values).length > 0
+        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values), cache: "no-store" }
+        : { cache: "no-store" });
       if (!response.ok) {
         setState("idle");
         setErrorMessage("Unduhan gagal. Coba lagi beberapa saat.");

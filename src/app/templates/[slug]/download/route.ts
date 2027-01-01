@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getTemplate } from "@/lib/templates";
 import { createDownloadRateLimiter, downloadClientKey } from "@/lib/download-rate-limit";
 import { buildTemplateWorkbook, type TemplateBuildOptions } from "@/lib/xlsx/templates";
+import { DownloadInputError, readDownloadOptions } from "@/lib/download-options";
 
 export const runtime = "nodejs";
 export const maxDuration = 20;
@@ -25,19 +26,17 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
   }
 }
 
-/** Neutralize spreadsheet formula injection prefixes */
-function sanitizeCell(value: string): string {
-  const trimmed = value.trim();
-  if (/^[=+\-@\t\r]/.test(trimmed) || trimmed.startsWith("cmd|")) {
-    return "'" + trimmed;
-  }
-  return trimmed;
+type DownloadContext = { params: Promise<{ slug: string }> };
+
+export function GET(request: Request, context: DownloadContext) {
+  return download(request, context, false);
 }
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ slug: string }> },
-) {
+export function POST(request: Request, context: DownloadContext) {
+  return download(request, context, true);
+}
+
+async function download(request: Request, { params }: DownloadContext, customized: boolean) {
   const rateLimit = downloadRateLimiter.check(downloadClientKey(request.headers, process.env.VERCEL === "1"));
   if (!rateLimit.allowed) {
     return NextResponse.json(
@@ -59,33 +58,15 @@ export async function GET(
     return NextResponse.json({ error: "Template not found" }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   }
 
-  const searchParams = new URL(request.url).searchParams;
-  const parseNumber = (value: string | null, min?: number, max?: number) => {
-    if (!value) return undefined;
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed)) return undefined;
-    if (min !== undefined && parsed < min) return min;
-    if (max !== undefined && parsed > max) return max;
-    return Math.floor(parsed);
-  };
-
-  const sanitize = (value: string | null, maxLen: number): string | undefined => {
-    if (!value) return undefined;
-    return sanitizeCell(value.slice(0, maxLen));
-  };
-
-  const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
-
-  const options: TemplateBuildOptions = {
-    companyName: sanitize(searchParams.get("companyName"), 100),
-    month: monthPattern.test(searchParams.get("month") || "") ? searchParams.get("month")! : undefined,
-    year: parseNumber(searchParams.get("year"), 1900, 3000),
-    annualEntitlement: parseNumber(searchParams.get("annualEntitlement"), 0, 365),
-    reviewPeriod: sanitize(searchParams.get("reviewPeriod"), 50),
-    taxYear: parseNumber(searchParams.get("taxYear"), 1900, 3000),
-    thrYear: parseNumber(searchParams.get("thrYear"), 1900, 3000),
-    holidayDate: sanitize(searchParams.get("holidayDate"), 20),
-  };
+  let options: TemplateBuildOptions;
+  try {
+    options = await readDownloadOptions(request, customized);
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof DownloadInputError ? error.message : "Invalid customization." },
+      { status: error instanceof DownloadInputError ? error.status : 400, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
 
   if (activeBuilds >= MAX_ACTIVE_BUILDS) {
     return NextResponse.json(
@@ -116,11 +97,9 @@ export async function GET(
         "Cache-Control": "private, no-store",
       },
     });
-  } catch (error) {
-    console.error("Failed to generate template workbook", {
-      slug,
-      message: error instanceof Error ? error.message : "Unknown error",
-    });
+  } catch {
+    // Workbook errors can contain customization values; log only a known template slug.
+    console.error("Failed to generate template workbook", { slug });
     return NextResponse.json(
       { error: "Failed to generate template. Please try again." },
       {

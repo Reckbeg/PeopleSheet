@@ -10,7 +10,7 @@ export const landingFaqItems: FaqItem[] = [
   },
   {
     question: "Apakah data karyawan saya aman?",
-    answer: "Sepenuhnya aman. Template dibuat di memori server saat Anda klik unduh. Tidak ada data yang disimpan, tidak ada database, tidak ada tracking. File XLSX langsung ke perangkat Anda.",
+    answer: "PeopleSheet tidak meminta data karyawan. Isi data di file XLSX setelah diunduh. Jika Anda menyesuaikan template, pengaturan seperti nama perusahaan dikirim ke server untuk membuat file. Aplikasi tidak menyimpan pengaturan itu dalam database; penyedia hosting dapat mencatat informasi teknis permintaan.",
   },
   {
     question: "Bisa dipakai di Google Sheets?",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { getCustomFieldDefaultValue, type CustomField, type TemplateProduct } from "@/lib/templates";
 
 type CustomizeModalProps = {
@@ -131,7 +132,8 @@ export function CustomizeModal({
     );
   };
 
-  return (
+  // Render outside the animated ancestor so fixed positioning and z-index work on mobile.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 sm:p-4"
       onClick={() => {
@@ -157,7 +159,7 @@ export function CustomizeModal({
               {template.name}
             </h3>
             <p id="customize-description" className="mt-1 text-xs leading-5 text-muted">
-              Atur parameter template lalu lanjutkan untuk mengunduh file XLSX.
+              Pengaturan ini dikirim ke server untuk membuat file XLSX. Isi data pribadi karyawan hanya di file setelah diunduh.
             </p>
           </div>
         </div>
@@ -195,6 +197,7 @@ export function CustomizeModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
