@@ -130,7 +130,7 @@ export default function Home() {
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs text-muted">
             <span>Tanpa daftar</span>
             <span className="text-line">·</span>
-            <span>Data tidak disimpan</span>
+            <span>Tanpa database karyawan</span>
             <span className="text-line">·</span>
             <span>Excel & Google Sheets</span>
             <span className="text-line">·</span>
@@ -307,8 +307,8 @@ export default function Home() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               {[
                 "Tanpa login",
-                "Tanpa tracking",
-                "Data tetap di Anda",
+                "Tanpa database karyawan",
+                "Data karyawan di file Anda",
                 "Open source MIT",
                 "Kompatibel Excel & Sheets",
               ].map((badge) => (
@@ -349,14 +349,13 @@ export default function Home() {
               </p>
               <p>
                 PeopleSheet solusinya. Unduh template, isi data,
-                rumus langsung jalan. Tidak perlu daftar, tidak ada database,
-                data tidak bocor ke mana-mana.
+                rumus langsung jalan. Tidak perlu daftar atau mengunggah database karyawan.
               </p>
             </div>
 
             <div className="mx-auto mt-8 max-w-lg space-y-3">
               {[
-                "Data tetap di perangkat Anda, sepenuhnya milik Anda",
+                "Isi data karyawan di spreadsheet Anda",
                 "Rumus PPh21 TER sesuai PP 58/2023",
                 "Kompatibel Excel 2016+ dan Google Sheets",
               ].map((item) => (
@@ -424,12 +423,10 @@ export default function Home() {
               <div className="lg:col-span-2">
                 <p className="text-sm font-semibold text-accent">Privasi</p>
                 <h2 className="mt-3 text-2xl font-semibold tracking-normal">
-                  Data Anda tidak pernah meninggalkan perangkat
+                  Data karyawan tetap di spreadsheet Anda
                 </h2>
                 <p className="mt-3 text-sm leading-6 text-muted">
-                  Anda mengunduh file template, membukanya di Excel atau Google Sheets,
-                  lalu mengisi data karyawan. File tetap di komputer Anda. PeopleSheet
-                  tidak pernah melihatnya.
+                  Unduh template, lalu isi data karyawan di Excel atau Google Sheets. PeopleSheet tidak meminta data karyawan. Jika Anda menyesuaikan template, pengaturan seperti nama perusahaan dikirim ke server untuk membuat file.
                 </p>
               </div>
 
@@ -440,8 +437,8 @@ export default function Home() {
                     detail: "Klik unduh, langsung dapat file. Tanpa daftar, tanpa email, tanpa login.",
                   },
                   {
-                    title: "Data tidak masuk sistem",
-                    detail: "Template hanya berisi data contoh. Data karyawan Anda tidak pernah diunggah.",
+                    title: "Data karyawan diisi setelah unduh",
+                    detail: "Server mengolah pengaturan template. Jangan masukkan data pribadi karyawan saat menyesuaikan template. Penyedia hosting dapat mencatat informasi teknis permintaan.",
                   },
                   {
                     title: "Anda pemilik file",
@@ -449,7 +446,7 @@ export default function Home() {
                   },
                   {
                     title: "Luring setelah diunduh",
-                    detail: "Spreadsheet bekerja tanpa internet. Semua rumus berjalan lokal.",
+                    detail: "File XLSX dapat digunakan di Excel tanpa internet.",
                   },
                 ].map((item) => (
                   <div

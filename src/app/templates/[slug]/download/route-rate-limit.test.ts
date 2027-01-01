@@ -40,6 +40,36 @@ describe("download limiter integration", () => {
     expect((await GET(request("192.0.2.2"), params())).status).toBe(200);
   });
 
+  it("shares the same request quota for GET, POST and malformed bodies", async () => {
+    const { GET, POST } = await import("./route");
+    const post = (body = "{}") => new Request(`https://example.invalid/templates/${slug}/download`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-vercel-forwarded-for": "192.0.2.1" },
+      body,
+    });
+    for (let i = 0; i < 9; i++) {
+      expect((await GET(request("192.0.2.1"), params())).status).toBe(200);
+      expect((await POST(post(), params())).status).toBe(200);
+    }
+    expect((await POST(post("{"), params())).status).toBe(400);
+    expect((await GET(request("192.0.2.1"), params())).status).toBe(200);
+    expect((await POST(post(), params())).status).toBe(429);
+    expect(build).toHaveBeenCalledTimes(19);
+  });
+
+  it("does not log or return submitted values when workbook generation fails", async () => {
+    const { POST } = await import("./route");
+    const synthetic = "PRIVATE_SYNTHETIC_NAME_XYZ";
+    build.mockRejectedValue(new Error(synthetic));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await POST(new Request(`https://example.invalid/templates/${slug}/download`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-vercel-forwarded-for": "192.0.2.1" },
+      body: JSON.stringify({ companyName: synthetic }),
+    }), params());
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain(synthetic);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(synthetic);
+  });
+
   it("rotating forged client IPs off Vercel does not bypass the limit", async () => {
     vi.stubEnv("VERCEL", "");
     const { GET } = await import("./route");

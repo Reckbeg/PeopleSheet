@@ -24,7 +24,7 @@ PeopleSheet adalah perpustakaan template HR yang ringan dan mengutamakan privasi
 
 - 🎨 **Semi-Customization** — Sesuaikan template sebelum download (tahun, hak cuti, periode THR, dll)
 - 🇮🇩 **Bahasa Indonesia** — Semua UI dan konten dalam bahasa Indonesia untuk UMKM
-- 🔒 **Privacy-first** — Template dibuat di memori server. Tidak ada data yang disimpan atau dikirim.
+- 🔒 **Privacy-first** — Data karyawan diisi di file setelah diunduh. Pengaturan opsional seperti nama perusahaan dikirim ke server melalui badan permintaan POST untuk membuat file. Aplikasi tidak menyimpan pengaturan itu dalam database; penyedia hosting dapat mencatat informasi teknis permintaan.
 - 🛡️ **Security hardening** — Sanitasi formula injection, rate limiting per instance, dan header keamanan
 - 📊 **Spreadsheet-native** — Setiap template dirancang untuk Excel dan Google Sheets.
 - 💼 **Konteks Indonesia** — Format Rupiah, PPh21 TER, iuran BPJS, cuti tahunan.
@@ -45,7 +45,9 @@ Setiap template mendukung kustomisasi sebelum download:
 - **Overtime Tracker** — Bulan
 - **Turnover Tracker** — Tahun
 
-Cukup klik "Sesuaikan" pada template, atur parameter, lalu klik "Buat & Unduh".
+Cukup klik "Sesuaikan" pada template, atur parameter, lalu klik "Buat & Unduh". Jangan isi data pribadi karyawan dalam pengaturan template.
+
+API unduhan: `GET /templates/[slug]/download` mengunduh template default. Untuk pengaturan opsional, kirim `POST` ke URL yang sama dengan `Content-Type: application/json` dan badan JSON maksimal 4 KiB. Parameter kustomisasi di URL tidak lagi diterima. Respons tidak disimpan dalam cache dan aplikasi tidak mencatat nilai input.
 
 ## Operasional
 
@@ -87,7 +89,7 @@ src/
 ├── app/
 │   ├── page.tsx                         → Landing page (Indonesian)
 │   └── templates/[slug]/
-│       └── download/route.ts            → XLSX download API (accepts customization params)
+│       └── download/route.ts            → XLSX download API (GET default / POST customization)
 ├── components/
 │   ├── customize-modal.tsx              → Customization modal (focus trap, accessibility)
 │   ├── download-button.tsx              → Download button with error handling
@@ -103,7 +105,7 @@ src/
 
 ## Filosofi
 
-- **Privasi di atas segalanya** — Tidak ada database, tidak ada tracking, tidak ada akun.
+- **Privasi di atas segalanya** — Tanpa database karyawan dan tanpa akun.
 - **Spreadsheet adalah source of truth** — Data karyawan tetap di tangan Anda.
 - **Praktis untuk HR Indonesia** — Format Rupiah, regulasi lokal, konteks UMKM.
 - **Terbuka dan gratis** — Open-source, gratis selamanya. PeopleSheet adalah resource publik, bukan produk berbayar.
